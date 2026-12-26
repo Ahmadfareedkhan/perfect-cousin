@@ -23,7 +23,7 @@ QUOTE = {"paper": "gym-contract", "exact_words": "agreement with 7 days' written
 
 def test_no_brag_without_homework(desk):
     assert "Save the homework first" in desk.call_home("I did it, cousin.")
-    assert not desk.called and store.rows("select * from calls") == []
+    assert not desk.finished and store.rows("select * from calls") == []
 
 
 def test_a_quote_that_is_not_in_the_paper_is_refused(desk):
@@ -42,7 +42,7 @@ def test_a_date_from_the_date_tool_is_fine(desk):
     desk.add_days("2026-12-26", 7)
     assert desk.save_homework("Letter", "letter", "My $39.00 membership ends on 2 January 2027.", [QUOTE]) == "Saved. Now call home."
     assert json.loads(desk.homework["proof"])[0]["line"] == 46
-    assert desk.call_home("Seven days, cousin. Not thirty.") == "He picked up." and desk.called
+    assert desk.call_home("Seven days, cousin. Not thirty.") == "He picked up." and desk.finished
 
 
 def test_visitors_never_get_samis_papers(desk):
@@ -78,11 +78,81 @@ def test_visitors_are_forgotten_after_a_day_and_sami_is_not(desk):
 
 def test_live_tries_have_a_limit(monkeypatch):
     assert [store.allow_try("a") for _ in range(5)] == [None] * 4 + ["you"]
-    monkeypatch.setattr(config, "EVERYONE_A_DAY", 6)
+    monkeypatch.setitem(config.A_DAY, "promise", (4, 6))
     assert [store.allow_try(v) for v in "bcd"] == [None, None, "everyone"]
+    assert store.allow_try("a", "excuse") is None  # excuses are counted on their own
 
 
 @pytest.mark.parametrize("id", ["../../.env", "a", "x" * 40, "abc def ghi", "abc;drop"])
 def test_strange_ids_are_turned_away(id):
     with pytest.raises(web.HTTPException):
         web.safe(id)
+
+
+def test_evening_voicemail_may_only_use_real_numbers(desk, monkeypatch):
+    from cousin import evening
+    monkeypatch.setenv("COUSIN_TODAY", "2026-12-31")
+    finish(desk, "Gym letter")
+    night = evening.Evening()
+    assert "evening" in night.brief() and "Gym letter" in night.brief()
+    assert "$52.00" in night.leave_voicemail("They took $52 from you, cousin.", "He will laugh.")
+    night.read_paper("gym-contract")
+    assert night.leave_voicemail("They take $39 tomorrow, cousin.", "He will laugh.") == "Saved. Good night."
+    saved = web.evenings()
+    assert [e["day"] for e in saved] == ["2026-12-31"] and "came from nowhere" in saved[0]["steps"][0]["text"]
+    assert evening.tonight() == "Tonight is already done."  # a second alarm on the same evening does nothing
+
+
+def test_the_evening_can_only_end_with_a_voicemail():
+    from cousin import evening
+    names = {t["name"] for t in evening.Evening().tools()}
+    assert "leave_voicemail" in names and not names & {"save_homework", "call_home"}
+    assert "leave_voicemail" not in {t["name"] for t in make_desk("I will run").tools()}
+
+
+@pytest.fixture
+def memory(monkeypatch):
+    """A small stand-in for Pinecone: it finds everything the right people said, and forgets when told."""
+    from cousin import excuses
+    kept = {}
+    monkeypatch.setattr(services, "remember", lambda space, records: kept.update({r["_id"]: r for r in records}))
+    monkeypatch.setattr(services, "recall", lambda space, text, n, only: [{**r, "id": i} for i, r in kept.items() if r["who"] in only["who"]["$in"]])
+    monkeypatch.setattr(services, "forget", lambda space, ids: [kept.pop(i) for i in ids])
+    return kept
+
+
+def say(desk, text, same, words="Again, cousin?", owner=config.YOU):
+    from cousin import excuses
+    talk = excuses.Excuse(desk.promise, text, owner, excuses.earlier(text, owner))
+    counted = talk.same_excuse(same)
+    assert talk.answer_excuse(words) == "Said."
+    return counted
+
+
+def test_code_counts_the_excuses(desk, memory):
+    assert say(desk, "It was raining.", []) == "This is the first time."
+    assert "that is twice" in say(desk, "Too cold outside.", [1])
+    counted = say(desk, "The weather again.", [1, 2, 2])
+    assert "that is 3 times" in counted and "It was raining." in counted and "Too cold outside." in counted
+
+
+def test_he_must_think_back_before_he_answers(desk, memory):
+    from cousin import excuses
+    talk = excuses.Excuse(desk.promise, "It was raining.", config.YOU, [])
+    assert "First call same_excuse" in talk.answer_excuse("Rain, cousin?")
+    with pytest.raises(ValueError, match="no excuse number 1"):
+        talk.same_excuse([1])
+    talk.same_excuse([])
+    assert "$80.00" in talk.answer_excuse("That rain cost you $80, cousin.") and not talk.finished
+
+
+def test_a_visitors_excuse_stays_private_and_is_forgotten(desk, memory):
+    say(desk, "It was raining.", [])
+    say(desk, "my divorce", [], owner="visitor abc")
+    assert [e["text"] for e in web.samis_excuses()] == ["It was raining."]
+    from cousin import excuses
+    assert "my divorce" not in str(excuses.earlier("x", "visitor other")) and "my divorce" in str(excuses.earlier("x", "visitor abc"))
+    with store.db() as con:
+        con.execute("update excuses set made_at='2020-01-01T00:00:00+00:00'")
+    web.forget()
+    assert [r["text"] for r in memory.values()] == ["It was raining."] and len(list((config.DATA / "calls").glob("*.mp3"))) == 1

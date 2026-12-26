@@ -18,7 +18,7 @@ const post = (path, body) => api(path, { method: "POST", headers: { "content-typ
 
 // The two homes -------------------------------------------------------------------------------------------------------
 
-let family = { promises: [], you: "Sami", him: "Bilal" };
+let family = { promises: [], evenings: [], you: "Sami", him: "Bilal" };
 const mine = []; // promises this visitor made on this page
 
 function row(p) {
@@ -26,6 +26,7 @@ function row(p) {
   const left = el("div", { className: "cell you" + (p.copied ? " copied" : "") },
     el("p", { className: "promise", textContent: `\u201c${p.text}\u201d` }),
     el("p", { className: "small", textContent: p.copied ? "Copied from your cousin. It still counts. A little." : `Promised on ${day(p.made_at)}. Still not done.` }));
+  left.append(...(p.excuses ?? []).slice(0, 3).map(bubble), excuseForm(p));
   const right = el("div", { className: "cell him" });
   if (!his) {
     right.append(el("p", { className: "small", textContent: "He is on it." }));
@@ -41,9 +42,58 @@ function row(p) {
   return el("article", { className: "pair" }, left, right);
 }
 
+// An excuse, and the older one it really is
+const bubble = (e) => el("blockquote", { className: "excuse" },
+  el("p", { textContent: `\u201c${e.text}\u201d` }),
+  e.same.length ? el("p", { className: "again", textContent: `Same excuse, other words: \u201c${e.same[0].text}\u201d (${day(e.same[0].made_at)})` }) : null,
+  el("button", { type: "button", className: "link", textContent: "What he said to that", onclick: () => voicemail(e, "heard your excuse") }));
+
+function excuseForm(p) {
+  const input = el("input", { maxLength: 200, placeholder: "I could not, because\u2026", ariaLabel: `Your excuse for: ${p.text}` });
+  const problem = el("p", { className: "oops", hidden: true });
+  const form = el("form", { className: "why", hidden: true }, input, el("button", { className: "go", textContent: "Say it" }), problem);
+  const open = el("button", { type: "button", className: "go quiet", textContent: "Give him an excuse", onclick: () => { form.hidden = false; open.hidden = true; input.focus(); } });
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || form.classList.contains("busy")) return;
+    wakeSound();
+    form.classList.add("busy");
+    problem.hidden = true;
+    form.querySelector(".go").textContent = "He is thinking\u2026";
+    try {
+      const said = await post("/api/excuse", { promise_id: p.id, text });
+      p.excuses = [said, ...(p.excuses ?? [])];
+      draw();
+      voicemail(said, said.same.length ? "has heard this one before" : "heard your excuse");
+    } catch (error) {
+      problem.textContent = error.message; problem.hidden = false;
+      form.querySelector(".go").textContent = "Say it";
+      form.classList.remove("busy");
+    }
+  };
+  return el("div", { className: "keys" }, open, form);
+}
+
+// Every evening he calls and nobody picks up. Your side keeps the missed call, his side keeps the diary.
+function evening(e) {
+  const at = new Date(e.made_at).toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Karachi" });
+  return el("article", { className: "pair night" },
+    el("div", { className: "cell you" },
+      el("p", { className: "promise", textContent: `Missed call from ${family.him}` }),
+      el("p", { className: "small", textContent: `${at}, his time.` }),
+      el("div", { className: "keys" }, el("button", { className: "go", textContent: "Listen to the voicemail", onclick: () => voicemail(e) }))),
+    el("div", { className: "cell him" },
+      el("p", { className: "small", textContent: "What he wrote in his diary that night" }),
+      el("p", { className: "diary", textContent: e.diary }),
+      el("details", {}, el("summary", { textContent: "What he checked first" }), el("ol", {}, ...e.steps.map((s) => el("li", { textContent: s.text }))))));
+}
+
 function draw() {
   const all = [...mine].reverse().concat(family.promises);
-  $("#rows").replaceChildren(...all.map(row));
+  const [last, ...older] = family.evenings;
+  $("#rows").replaceChildren(...[...mine].reverse().map(row), ...(last ? [evening(last)] : []), ...family.promises.map(row),
+    ...(older.length ? [el("details", { className: "older" }, el("summary", { textContent: `${older.length} older missed call${older.length > 1 ? "s" : ""}` }), ...older.map(evening))] : []));
   $("#gap").textContent = all.filter((p) => p.his && !p.copied).length;
   $("#you-name").textContent = `${family.you}'s place`;
   $("#him-name").textContent = `${family.him}'s place`;
@@ -73,8 +123,8 @@ $("#ask").addEventListener("submit", async (event) => {
   $("#steps").replaceChildren();
   $("#live").hidden = false;
   try {
-    const { job } = await post("/api/promise", { text });
-    const p = { id: job, text, made_at: new Date().toISOString(), copied: false };
+    const { job, promise } = await post("/api/promise", { text });
+    const p = { id: promise, text, made_at: new Date().toISOString(), copied: false };
     const done = await follow(job);
     p.his = { ...done, started_at: done.steps[0].at, ended_at: done.steps.at(-1).at };
     mine.push(p);
@@ -127,23 +177,30 @@ async function ring(p, straightAway = false) {
   $("#call-status").textContent = "is calling\u2026";
   phone.classList.add("ringing");
   keys.replaceChildren(
-    el("button", { className: "go", textContent: "Pick up", onclick: () => answer(p) }),
+    el("button", { className: "go", textContent: "Pick up", onclick: () => answer(p.his.call, p) }),
     el("button", { className: "go quiet", textContent: "Pretend you did not hear", onclick: () => phone.close() }));
   if (!phone.open) phone.showModal();
-  if (straightAway) return answer(p);
+  if (straightAway) return answer(p.his.call, p);
   while (phone.open && phone.classList.contains("ringing")) { trill(); await wait(2000); }
 }
 
-async function answer(p) {
-  const { words, id } = p.his.call, parts = words.split(" ");
+function voicemail(e, status = "left you a voicemail") {
+  wakeSound();
+  $("#phone").showModal();
+  answer(e, null, status);
+}
+
+async function answer({ words, id }, p, status = "on the phone") {
+  const parts = words.split(" ");
   $("#phone").classList.remove("ringing");
-  $("#call-status").textContent = "on the phone";
+  $("#words").textContent = "";
+  $("#call-status").textContent = status;
   $("#keys").replaceChildren();
   const end = () => {
     $("#words").textContent = words;
-    $("#call-status").textContent = "is waiting for you to say something";
+    if (p) $("#call-status").textContent = "is waiting for you to say something";
     $("#keys").replaceChildren(
-      el("button", { className: "go", textContent: "Copy his homework", onclick: () => { $("#phone").close(); copy(p); } }),
+      p ? el("button", { className: "go", textContent: "Copy his homework", onclick: () => { $("#phone").close(); copy(p); } }) : el("button", { className: "go", textContent: "Play it again", onclick: () => answer({ words, id }, p, status) }),
       el("button", { className: "go quiet", textContent: "Hang up", onclick: () => $("#phone").close() }));
   };
   audio.src = `/calls/${id}.mp3`;

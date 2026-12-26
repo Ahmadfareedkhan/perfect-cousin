@@ -4,6 +4,7 @@
     (copy the Sprite with Fly.io: see scripts/make_cousin.sh)
     python -m cousin.setup born 2026-12-27T15:00:00+00:00 6.0 v3     on perfect-cousin: when and how he was made
     python -m cousin.setup homework                      on perfect-cousin: he starts on the promises
+    python -m cousin.setup excuse gym "It was raining."   on perfect-cousin: Sami gives an excuse
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from . import brain, config, papers, services, store
+from . import brain, config, excuses, papers, services, store
 
 PROMISES = [
     "I will cancel the gym.",
@@ -55,6 +56,13 @@ def homework() -> None:
     with ThreadPoolExecutor(3) as hands:
         for line in hands.map(one, waiting):
             print(line, flush=True)
+
+
+def excuse(about: str, text: str) -> None:
+    """Sami says something. He is made up, and so are his excuses. The answer is real."""
+    promise = store.one("select * from promises where owner=? and text like ?", config.YOU, f"%{about}%")
+    said = excuses.give(promise, text, config.YOU)
+    print(f"{promise['text']} \"{text}\"\n  -> {said['words']}\n  same as: {[s['text'] for s in said['same']]}", flush=True)
 
 
 if __name__ == "__main__":

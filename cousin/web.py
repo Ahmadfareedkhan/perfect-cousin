@@ -14,7 +14,7 @@ from fastapi import Body, Cookie, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import brain, config, services, store
+from . import brain, config, excuses, services, store
 
 WEB = config.ROOT / "web"
 desk = ThreadPoolExecutor(max_workers=3, thread_name_prefix="homework")
@@ -49,7 +49,28 @@ def shelf() -> dict:
         done.append({"promise_id": h["promise_id"], "job": h["job_id"], "homework": shown(h), "started_at": job["started_at"],
                      "ended_at": job["ended_at"], "steps": store.rows("select at,text from steps where job_id=? order by n", h["job_id"]),
                      "call": store.one("select id,words from calls where job_id=?", h["job_id"])})
-    return {"done": done, "born": born()}
+    return {"done": done, "born": born(), "evenings": evenings(), "excuses": samis_excuses()}
+
+
+def samis_excuses() -> list[dict]:
+    """Only Sami's own, newest first. An excuse from a visitor stays between him and the visitor."""
+    return [{**e, "same": json.loads(e["same"])} for e in store.rows(
+        "select e.id, e.promise_id, e.text, e.words, e.same, e.made_at, p.text promise from excuses e "
+        "join promises p on p.id=e.promise_id where e.owner=? order by e.made_at desc", config.YOU)]
+
+
+def forget() -> None:
+    """Deletes what visitors left more than a day ago: words, sounds and memories."""
+    old = store.forget_visitors()
+    for id in old["calls"] + old["excuses"]:
+        (config.DATA / "calls" / f"{id}.mp3").unlink(missing_ok=True)
+    if old["excuses"]:
+        services.forget("excuses", old["excuses"])
+
+
+def evenings() -> list[dict]:
+    """The voicemails he left, newest first."""
+    return [{**e, "steps": json.loads(e["steps"])} for e in store.rows("select * from evenings order by day desc")]
 
 
 def born() -> dict | None:
@@ -69,10 +90,18 @@ family = FastAPI(title="Family only", docs_url=None, redoc_url=None, openapi_url
 @family.post("/do")
 def do_it(id: str = Body(), owner: str = Body(), text: str = Body(), made_at: str = Body()) -> dict:
     promise = store.one("select * from promises where id=?", id) or store.add("promises", id=id, owner=owner, text=text, made_at=made_at)
-    store.forget_visitors()
+    forget()
     job = brain.new_job(promise)
     desk.submit(brain.work, job, promise)
     return {"job": job["id"]}
+
+
+@family.post("/excuse")
+def an_excuse(promise_id: str = Body(), owner: str = Body(), text: str = Body()) -> dict:
+    promise = store.one("select * from promises where id=?", safe(promise_id)) or _missing()
+    if promise["owner"] not in (config.YOU, owner):
+        _missing()
+    return excuses.give(promise, text, owner)
 
 
 @family.get("/jobs/{job_id}")
@@ -130,20 +159,35 @@ def the_family(visitor: str | None = Cookie(None)) -> dict:
     his = shelf() if config.is_cousin() else call_cousin("GET", "/shelf").json()
     done = {d["promise_id"]: d for d in his["done"]}
     copied = {r["homework_id"] for r in store.rows("select homework_id from copied where visitor=?", visitor or "")}
-    promises = [{**p, "his": done.get(p["id"]), "copied": p["id"] in done and done[p["id"]]["homework"]["id"] in copied}
+    given = lambda id: [e for e in his["excuses"] if e["promise_id"] == id]
+    promises = [{**p, "excuses": given(p["id"]), "his": done.get(p["id"]), "copied": p["id"] in done and done[p["id"]]["homework"]["id"] in copied}
                 for p in store.rows("select id,text,made_at from promises where owner=? order by made_at", config.YOU)]
-    return {"you": config.YOU, "him": config.HIM, "born": his["born"], "promises": promises}
+    return {"you": config.YOU, "him": config.HIM, "born": his["born"], "evenings": his["evenings"], "promises": promises}
+
+
+def check(text: str, visitor: str | None) -> str:
+    if config.is_cousin():
+        raise HTTPException(404)
+    if not visitor:
+        raise HTTPException(400, "Please allow cookies. They only count how many times you tried this today.")
+    text = re.sub(r"\s+", " ", text).strip()[:config.LONGEST_PROMISE]
+    if len(text) < 4:
+        raise HTTPException(400, "Say a little more than that.")
+    return text
+
+
+@public.post("/api/excuse")
+def give_excuse(promise_id: str = Body(), text: str = Body(), visitor: str | None = Cookie(None)) -> dict:
+    text = check(text, visitor)
+    if stopped := store.allow_try(visitor, "excuse"):
+        raise HTTPException(429, {"you": "That is a lot of excuses for one day. Come back tomorrow with fresh ones.",
+                                  "everyone": "He has heard 150 excuses today and is lying down. Try again tomorrow."}[stopped])
+    return call_cousin("POST", "/excuse", json={"promise_id": safe(promise_id), "owner": f"visitor {visitor}", "text": text}).json()
 
 
 @public.post("/api/promise")
-def make_promise(request: Request, text: str = Body(embed=True), visitor: str | None = Cookie(None)) -> dict:
-    text = re.sub(r"\s+", " ", text).strip()[:config.LONGEST_PROMISE]
-    if config.is_cousin():
-        raise HTTPException(404)
-    if len(text) < 4:
-        raise HTTPException(400, "Say a little more than that.")
-    if not visitor:
-        raise HTTPException(400, "Please allow cookies. They only count how many promises you made today.")
+def make_promise(text: str = Body(embed=True), visitor: str | None = Cookie(None)) -> dict:
+    text = check(text, visitor)
     if stopped := store.allow_try(visitor):
         raise HTTPException(429, {"you": "Four promises in one day? Keep one of them first. Come back tomorrow, or look at Sami's.",
                                   "everyone": "He has done 50 promises for visitors today and put the phone on silent. Look at Sami's instead."}[stopped])
@@ -171,9 +215,8 @@ async def hear(request: Request, visitor: str | None = Cookie(None)) -> dict:
     audio = await request.body()
     if not visitor or not 1000 < len(audio) < 2_000_000:
         raise HTTPException(400, "I could not hear that. Hold the button while you speak.")
-    if store.rows("select count(*) c from tries where day=? and visitor=?", "voice " + store.now()[:10], "all")[0]["c"] >= 200:
+    if store.allow_try(visitor, "voice"):
         raise HTTPException(429, "The microphone is resting today. Typing works.")
-    store.add("tries", day="voice " + store.now()[:10], visitor="all")
     kind = request.headers.get("content-type", "audio/webm").split(";")[0]
     return {"text": services.listen(audio, kind if kind.startswith("audio/") else "audio/webm")[:config.LONGEST_PROMISE]}
 

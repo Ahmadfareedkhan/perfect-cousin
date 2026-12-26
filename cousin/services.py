@@ -7,6 +7,7 @@ import functools
 import json
 import os
 import re
+import time
 
 import anthropic
 import httpx2 as httpx
@@ -29,10 +30,19 @@ def gateway(provider: str) -> str:
 
 
 def ask(method: str, url: str, **kwargs) -> httpx.Response:
-    answer = http.request(method, url, **kwargs)
-    if answer.status_code >= 400:
-        raise ServiceError(f"{method} {re.sub(r'^https?://[^/]+', '', url)[:90]} said {answer.status_code}: {answer.text[:200]}")
-    return answer
+    """One request. If the line is bad for a moment, it tries twice more before it gives up."""
+    for wait in (0.6, 2, None):
+        try:
+            answer = http.request(method, url, **kwargs)
+            problem = f"{answer.status_code}: {answer.text[:200]}" if answer.status_code >= 400 else None
+            again = answer.status_code in (429, 502, 503, 504)
+        except httpx.TransportError as lost:
+            problem, again = f"nothing ({type(lost).__name__})", True
+        if not problem:
+            return answer
+        if wait is None or not again:
+            raise ServiceError(f"{method} {re.sub(r'^https?://[^/]+', '', url)[:90]} said {problem}")
+        time.sleep(wait)
 
 
 # Claude: the cousin's brain -------------------------------------------------------------------------------------------
@@ -89,17 +99,27 @@ def make_index() -> None:
         "embed": {"model": "llama-text-embed-v2", "field_map": {"text": "text"}}})
 
 
+def _space(name: str) -> str:
+    """Practice on a laptop never mixes with what the real cousin remembers."""
+    return f"laptop-{name}" if config.on_laptop() and name == "excuses" else name
+
+
 def remember(space: str, records: list[dict]) -> None:
     base, headers = _pinecone()
-    ask("POST", f"{base}/records/namespaces/{space}/upsert", headers={**headers, "Content-Type": "application/x-ndjson"},
+    ask("POST", f"{base}/records/namespaces/{_space(space)}/upsert", headers={**headers, "Content-Type": "application/x-ndjson"},
         content="\n".join(json.dumps(r) for r in records))
 
 
-def recall(space: str, text: str, how_many: int = 4) -> list[dict]:
+def recall(space: str, text: str, how_many: int = 4, only: dict | None = None) -> list[dict]:
     base, headers = _pinecone()
-    hits = ask("POST", f"{base}/records/namespaces/{space}/search", headers=headers,
-               json={"query": {"inputs": {"text": text}, "top_k": how_many}}).json()["result"]["hits"]
+    query = {"inputs": {"text": text}, "top_k": how_many} | ({"filter": only} if only else {})
+    hits = ask("POST", f"{base}/records/namespaces/{_space(space)}/search", headers=headers, json={"query": query}).json()["result"]["hits"]
     return [{"id": h["_id"], "score": round(h["_score"], 3), **h["fields"]} for h in hits]
+
+
+def forget(space: str, ids: list[str]) -> None:
+    base, headers = _pinecone()
+    ask("POST", f"{base}/vectors/delete", headers=headers, json={"ids": ids, "namespace": _space(space)})
 
 
 # Box: the family's paper drawer ---------------------------------------------------------------------------------------

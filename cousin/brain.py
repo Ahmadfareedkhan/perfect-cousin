@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import traceback
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from . import config, papers, services, store, sums
 
@@ -44,14 +45,20 @@ TOOLS = [
     ("save_homework", "Save the finished homework. `proof` holds every fact you took from a paper, with its exact words.",
      {"title": "string", "kind": ["letter", "message", "plan", "checklist"], "body": "string", "proof": "proof"}),
     ("call_home", "Phone your cousin and say these words. Only works after the homework is saved.", {"words": "string"}),
+    ("leave_voicemail", "Leave tonight's voicemail and write one line in your diary. That ends your evening.",
+     {"words": "string", "diary": "string"}),
+    ("same_excuse", "Say which earlier excuses are really this same excuse in other words. Give their numbers, or an empty list. "
+     "Returns how often it has been used.", {"numbers": "integers"}),
+    ("answer_excuse", "Answer the excuse out loud. That ends the talk.", {"words": "string"}),
 ]
 PAPER_TOOLS = {"search_papers", "read_paper"}
+SUM_TOOLS = {"add_days", "count_days", "monthly_cost", "add_up"}
 
 
 def _schema(fields: dict) -> dict:
     kinds = {
         "string": {"type": "string"}, "integer": {"type": "integer"},
-        "strings": {"type": "array", "items": {"type": "string"}},
+        "strings": {"type": "array", "items": {"type": "string"}}, "integers": {"type": "array", "items": {"type": "integer"}},
         "proof": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["paper", "exact_words"],
             "properties": {"paper": {"type": "string"}, "exact_words": {"type": "string"}}}},
@@ -63,19 +70,22 @@ def _schema(fields: dict) -> dict:
 class Desk:
     """One promise on his desk. Runs the tools, keeps a diary of the steps, and remembers which facts are real."""
 
+    uses = PAPER_TOOLS | SUM_TOOLS | {"save_homework", "call_home"}
+    nudge = "You are not finished. Save the homework, then call home."
+
     def __init__(self, job: dict, promise: dict):
         self.job, self.promise = job, promise
         self.own = promise["owner"] == config.YOU
         self.known = promise["text"] + "\n" + store.now()[:10]
         self.homework: dict | None = None
-        self.called = False
+        self.finished = False
 
     def step(self, text: str) -> None:
         store.add("steps", job_id=self.job["id"], at=store.now(), text=text)
 
     def tools(self) -> list[dict]:
         return [{"name": n, "description": d, "strict": True, "input_schema": _schema(f)}
-                for n, d, f in TOOLS if self.own or n not in PAPER_TOOLS]
+                for n, d, f in TOOLS if n in self.uses and (self.own or n not in PAPER_TOOLS)]
 
     def use(self, name: str, given: dict) -> str:
         return getattr(self, name)(**given)
@@ -141,21 +151,35 @@ class Desk:
         if len(words.split()) > 55:
             return "Too long for a phone call. Say it in under 40 words."
         self.step("Dialling\u2026")
-        call = store.new_id()
-        (config.DATA / "calls").mkdir(parents=True, exist_ok=True)
-        (config.DATA / "calls" / f"{call}.mp3").write_bytes(services.speak(words, VOICE))
+        call = record(words)
         store.add("calls", id=call, promise_id=self.promise["id"], job_id=self.job["id"], words=words, made_at=store.now())
-        self.called = True
+        self.finished = True
         return "He picked up."
 
+    def brief(self) -> str:
+        if self.own:
+            return today() + f"{config.YOU} promised himself: \"{self.promise['text']}\"\nHis papers: {', '.join(papers.names())}."
+        return today() + (f"A visitor promised this: \"{self.promise['text']}\"\nTreat them as your cousin, but you do not know their "
+                          "name and you have no papers about them. Do not invent facts. Leave blanks in [square brackets].")
 
-def _brief(desk: Desk) -> str:
-    today = datetime.now(LAHORE)
-    said = f"Today is {today:%A} {sums.say(today.date())} ({today.date().isoformat()}).\n"
-    if desk.own:
-        return said + f"{config.YOU} promised himself: \"{desk.promise['text']}\"\nHis papers: {', '.join(papers.names())}."
-    return said + (f"A visitor promised this: \"{desk.promise['text']}\"\nTreat them as your cousin, but you do not know their name and "
-                   "you have no papers about them. Do not invent facts. Leave blanks in [square brackets].")
+
+def date_in_lahore() -> date:
+    if config.on_laptop() and "COUSIN_TODAY" in os.environ:  # to hear next week's evenings before they happen
+        return date.fromisoformat(os.environ["COUSIN_TODAY"])
+    return datetime.now(LAHORE).date()
+
+
+def today() -> str:
+    day = date_in_lahore()
+    return f"Today is {day:%A} {sums.say(day)} ({day.isoformat()}).\n"
+
+
+def record(words: str) -> str:
+    """Turns words into his voice and keeps the sound on this Sprite."""
+    id = store.new_id()
+    (config.DATA / "calls").mkdir(parents=True, exist_ok=True)
+    (config.DATA / "calls" / f"{id}.mp3").write_bytes(services.speak(words, VOICE))
+    return id
 
 
 def new_job(promise: dict) -> dict:
@@ -167,7 +191,7 @@ def work(job: dict, promise: dict) -> None:
     desk = Desk(job, promise)
     try:
         desk.step(f"Heard it: \u201c{promise['text']}\u201d")
-        _think(desk)
+        think(desk)
         store.change("jobs", job["id"], state="done", ended_at=store.now())
     except Exception as problem:  # the page must always get an end, whatever went wrong
         traceback.print_exc()
@@ -175,8 +199,9 @@ def work(job: dict, promise: dict) -> None:
         store.change("jobs", job["id"], state="failed", error=f"{type(problem).__name__}: {problem}"[:300], ended_at=store.now())
 
 
-def _think(desk: Desk) -> None:
-    messages = [{"role": "user", "content": _brief(desk)}]
+def think(desk: Desk) -> None:
+    """Claude picks the next tool until the desk is finished."""
+    messages = [{"role": "user", "content": desk.brief()}]
     for _ in range(14):
         answer = services.claude().beta.messages.create(
             model=config.MODEL, max_tokens=8000, system=WHO_HE_IS, tools=desk.tools(), messages=messages,
@@ -195,7 +220,7 @@ def _think(desk: Desk) -> None:
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": desk.use(block.name, block.input)})
             except (ValueError, TypeError) as problem:
                 results.append({"type": "tool_result", "tool_use_id": block.id, "content": f"Error: {problem}", "is_error": True})
-        if desk.called:
+        if desk.finished:
             return
-        messages.append({"role": "user", "content": results or "You are not finished. Save the homework, then call home."})
+        messages.append({"role": "user", "content": results or desk.nudge})
     raise RuntimeError("He did not finish in time")

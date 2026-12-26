@@ -16,8 +16,7 @@ HOME, COUSIN = "perfect-home", "perfect-cousin"
 YOU, HIM = "Sami", "Bilal"
 
 # Visitors may try it live, but only this much. After that they see the saved promises.
-PER_VISITOR_A_DAY = 4
-EVERYONE_A_DAY = 50
+A_DAY = {"promise": (4, 50), "excuse": (8, 150), "voice": (20, 200)}  # what: (one visitor, everyone together)
 LONGEST_PROMISE = 200
 
 
