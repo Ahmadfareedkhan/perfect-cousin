@@ -1,0 +1,9 @@
+[project]
+name = "perfect-cousin"
+version = "0.1.0"
+description = "A copy of your computer that does everything you promised yourself. Copy his homework."
+requires-python = ">=3.12"
+dependencies = ["anthropic>=2.25", "fastapi>=0.115", "uvicorn>=0.34"]
+
+[dependency-groups]
+dev = ["pytest>=8"]

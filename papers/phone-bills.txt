@@ -1,0 +1,9 @@
+CHIRP MOBILE, bill history for account 5530-19
+Made-up document for the Perfect Cousin demo.
+
+5 September 2026    Chirp 20 GB    $25.00
+5 October 2026      Chirp 20 GB    $25.00
+5 November 2026     Chirp 20 GB    $31.00
+5 December 2026     Chirp 20 GB    $31.00
+
+Emails sent to you by Chirp since 1 September 2026: none

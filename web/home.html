@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perfect Cousin</title>
+<meta name="description" content="A copy of your computer that does everything you promised yourself. Copy his homework.">
+<link rel="icon" href="/art/flower.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="crown">
+  <div class="bulbs" aria-hidden="true"></div>
+  <img class="bird" src="/art/peacock.svg" alt="">
+  <div class="sign">
+    <h1>Perfect Cousin</h1>
+    <p>He is a copy of your computer.<br>He does everything you promised yourself.</p>
+  </div>
+  <img class="bird flip" src="/art/peacock.svg" alt="">
+</header>
+
+<main>
+  <section class="board" aria-labelledby="ask-title">
+    <form id="ask">
+      <h2 id="ask-title"><label for="promise">What did you promise yourself this year?</label></h2>
+      <div class="say">
+        <input id="promise" name="promise" maxlength="200" autocomplete="off" placeholder="I will&hellip;">
+        <button type="button" id="mic" class="mic" aria-pressed="false"><span>Speak</span></button>
+        <button class="go">Promise</button>
+      </div>
+      <p class="ideas" id="ideas">or tap one:</p>
+      <p class="oops" id="oops" role="alert" hidden></p>
+    </form>
+    <div id="live" class="live" hidden>
+      <h3>At your cousin's place, right now</h3>
+      <ol id="steps" aria-live="polite"></ol>
+    </div>
+  </section>
+
+  <section class="homes" id="homes" aria-label="Two homes, side by side">
+    <div class="roofs">
+      <div class="roof you"><h2 id="you-name">Sami's place</h2><p>That's you.</p><span class="plate">perfect-home</span></div>
+      <div class="gap" aria-live="polite"><strong id="gap">0</strong><span>ahead</span></div>
+      <div class="roof him"><h2 id="him-name">Bilal's place</h2><p>That's him. Of course.</p><span class="plate">perfect-cousin</span></div>
+    </div>
+    <div id="rows"></div>
+    <p class="visit"><a class="go" id="his-door" href="https://perfect-cousin-bgrt2.sprites.app/">Visit his real home</a></p>
+  </section>
+
+  <section class="facts" aria-label="How it works">
+    <article><h3>One computer became two</h3><p id="birth">Both homes were one computer until the day these promises were made. Then it was copied. They have lived apart since.</p></article>
+    <article><h3>No brag without homework</h3><p>Everything he claims links to a file he made. Code checks each quote against the paper, and every date and sum. He fixes what does not match.</p></article>
+    <article><h3>He never sends anything</h3><p>You read the letter and send it yourself. He only makes sure you have run out of excuses.</p></article>
+  </section>
+</main>
+
+<footer>
+  <p class="urdu" lang="ur" dir="rtl">دیکھ مگر پیار سے</p>
+  <p>&ldquo;Look, but with love.&rdquo; You can read it on the back of trucks all over Pakistan.</p>
+  <p class="small">Sami, Bilal and their papers are made up. What you type is deleted after a day, so please do not type private things.</p>
+</footer>
+
+<dialog id="phone" class="phone" aria-labelledby="caller">
+  <p class="who" id="caller">Your perfect cousin</p>
+  <p class="status" id="call-status">is calling&hellip;</p>
+  <img src="/art/flower.svg" alt="" class="face">
+  <p class="words" id="words" aria-live="polite"></p>
+  <div class="keys" id="keys"></div>
+</dialog>
+
+<dialog id="paper" class="paper" aria-labelledby="paper-title">
+  <button class="close" aria-label="Close" id="paper-close">&times;</button>
+  <h2 id="paper-title"></h2>
+  <pre id="paper-body"></pre>
+  <div id="proof" class="proof"></div>
+  <div class="keys"><button class="go" id="paper-copy">Copy the text</button><a class="go quiet" id="paper-save" download>Save as a file</a></div>
+</dialog>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
