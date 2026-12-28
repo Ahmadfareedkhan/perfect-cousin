@@ -65,5 +65,13 @@ def excuse(about: str, text: str) -> None:
     print(f"{promise['text']} \"{text}\"\n  -> {said['words']}\n  same as: {[s['text'] for s in said['same']]}", flush=True)
 
 
+def same_words_new_voice() -> None:
+    """Records every call again after his voice was changed. The words and the dates stay as they were."""
+    said = [r for table in ("calls", "evenings", "excuses") for r in store.rows(f"select id, words from {table}")]
+    with ThreadPoolExecutor(4) as hands:
+        list(hands.map(lambda r: brain.record(r["words"], id=r["id"]), said))
+    print(len(said), "calls recorded again")
+
+
 if __name__ == "__main__":
     globals()[sys.argv[1]](*sys.argv[2:])

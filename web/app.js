@@ -203,7 +203,7 @@ async function answer({ words, id }, p, status = "on the phone") {
       p ? el("button", { className: "go", textContent: "Copy his homework", onclick: () => { $("#phone").close(); copy(p); } }) : el("button", { className: "go", textContent: "Play it again", onclick: () => answer({ words, id }, p, status) }),
       el("button", { className: "go quiet", textContent: "Hang up", onclick: () => $("#phone").close() }));
   };
-  audio.src = `/calls/${id}.mp3`;
+  audio.src = `/calls/${id}.mp3?voice=rohan`;
   audio.ontimeupdate = () => { if (audio.duration) $("#words").textContent = parts.slice(0, Math.ceil((audio.currentTime / audio.duration) * parts.length) + 1).join(" "); };
   audio.onended = audio.onerror = end;
   audio.play().catch(end);

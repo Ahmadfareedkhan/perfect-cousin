@@ -9,7 +9,7 @@ from cousin import brain, config, services, store, web
 @pytest.fixture
 def desk(monkeypatch):
     monkeypatch.setattr(services, "put", lambda folder, name, data: "box-1")
-    monkeypatch.setattr(services, "speak", lambda words, voice: b"mp3")
+    monkeypatch.setattr(services, "speak", lambda words, voice, lively: f"{lively}".encode())
     return make_desk("I will cancel the gym.")
 
 
@@ -125,7 +125,7 @@ def say(desk, text, same, words="Again, cousin?", owner=config.YOU):
     from cousin import excuses
     talk = excuses.Excuse(desk.promise, text, owner, excuses.earlier(text, owner))
     counted = talk.same_excuse(same)
-    assert talk.answer_excuse(words) == "Said."
+    assert talk.answer_excuse(words, False) == "Said."
     return counted
 
 
@@ -139,11 +139,11 @@ def test_code_counts_the_excuses(desk, memory):
 def test_he_must_think_back_before_he_answers(desk, memory):
     from cousin import excuses
     talk = excuses.Excuse(desk.promise, "It was raining.", config.YOU, [])
-    assert "First call same_excuse" in talk.answer_excuse("Rain, cousin?")
+    assert "First call same_excuse" in talk.answer_excuse("Rain, cousin?", False)
     with pytest.raises(ValueError, match="no excuse number 1"):
         talk.same_excuse([1])
     talk.same_excuse([])
-    assert "$80.00" in talk.answer_excuse("That rain cost you $80, cousin.") and not talk.finished
+    assert "$80.00" in talk.answer_excuse("That rain cost you $80, cousin.", False) and not talk.finished
 
 
 def test_a_visitors_excuse_stays_private_and_is_forgotten(desk, memory):
@@ -156,3 +156,12 @@ def test_a_visitors_excuse_stays_private_and_is_forgotten(desk, memory):
         con.execute("update excuses set made_at='2020-01-01T00:00:00+00:00'")
     web.forget()
     assert [r["text"] for r in memory.values()] == ["It was raining."] and len(list((config.DATA / "calls").glob("*.mp3"))) == 1
+
+
+def test_he_is_calm_about_serious_things(desk, memory):
+    from cousin import excuses
+    for serious, sound in ((False, b"1"), (True, b"0")):
+        talk = excuses.Excuse(desk.promise, "x", config.YOU, [])
+        talk.same_excuse([])
+        talk.answer_excuse("I am here, cousin.", serious)
+        assert (config.DATA / "calls" / f"{talk.saved['id']}.mp3").read_bytes() == sound

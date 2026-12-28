@@ -63,9 +63,10 @@ def _deepgram() -> dict:
     return {"base": gateway("deepgram"), "headers": {}}
 
 
-def speak(words: str, voice: str) -> bytes:
+def speak(words: str, voice: str, lively: int) -> bytes:
+    """Flux voices are made for talking, not for reading aloud. `lively` goes from -2 (calm) to 2."""
     d = _deepgram()
-    return ask("POST", f"{d['base']}/v1/speak", params={"model": voice}, json={"text": words}, headers=d["headers"]).content
+    return ask("POST", f"{d['base']}/v2/speak", params={"model": voice, "expressivity": lively}, json={"text": words}, headers=d["headers"]).content
 
 
 def listen(audio: bytes, kind: str) -> str:

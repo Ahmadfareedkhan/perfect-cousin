@@ -51,14 +51,14 @@ promise can wait, and do not count."""
         self.known += "\n" + answer
         return answer
 
-    def answer_excuse(self, words: str) -> str:
+    def answer_excuse(self, words: str, serious: bool) -> str:
         if self.same is None:
             return "First call same_excuse, even if the list is empty."
         if invented := sums.made_up(words, self.known):
             return "NOT SAID. These came from nowhere: " + ", ".join(invented)
         if len(words.split()) > 45:
             return "Too long. Say it in under 30 words."
-        id = brain.record(words)
+        id = brain.record(words, calm=serious)
         same = [{"text": e["text"], "made_at": e["made_at"]} for e in self.same]
         self.saved = store.add("excuses", id=id, promise_id=self.promise["id"], owner=self.owner, text=self.text, words=words, same=same, made_at=store.now())
         services.remember("excuses", [{"_id": id, "text": self.text, "who": self.owner, "promise": self.promise["text"], "made_at": self.saved["made_at"]}])

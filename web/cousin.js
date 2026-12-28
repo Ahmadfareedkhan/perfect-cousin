@@ -15,7 +15,7 @@ document.querySelector("#wall").append(...promises.filter((p) => p.his).map(({ t
   el("p", { className: "small", textContent: `Sami said: \u201c${text}\u201d` }),
   el("h3", { textContent: his.homework.title }),
   el("p", { className: "small", textContent: `Finished ${when(his.ended_at)}. ${his.homework.proof.length} quotes checked against his papers.` }),
-  el("div", { className: "keys" }, his.call && el("button", { className: "go", textContent: "Let me tell you about it", onclick: () => { voice.src = `/calls/${his.call.id}.mp3`; voice.play(); } })),
+  el("div", { className: "keys" }, his.call && el("button", { className: "go", textContent: "Let me tell you about it", onclick: () => { voice.src = `/calls/${his.call.id}.mp3?voice=rohan`; voice.play(); } })),
   el("details", {}, el("summary", { textContent: "Read it" }), el("pre", { textContent: his.homework.body })))));
 
 if (evenings.length) {
@@ -23,5 +23,5 @@ if (evenings.length) {
   document.querySelector("#nights").append(...evenings.flatMap((e) => [
     el("dt", { textContent: new Date(e.day).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) }),
     el("dd", {}, el("p", { className: "diary", textContent: e.diary }),
-      el("button", { className: "go quiet", textContent: "What I told him", onclick: () => { voice.src = `/calls/${e.id}.mp3`; voice.play(); } }))]));
+      el("button", { className: "go quiet", textContent: "What I told him", onclick: () => { voice.src = `/calls/${e.id}.mp3?voice=rohan`; voice.play(); } }))]));
 }

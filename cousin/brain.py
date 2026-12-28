@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import config, papers, services, store, sums
 
-VOICE = "aura-2-apollo-en"
+VOICE, LIVELY, CALM = "flux-rohan-en", 1, 0
 LAHORE = timezone(timedelta(hours=5))
 
 WHO_HE_IS = f"""You are {config.HIM}, {config.YOU}'s perfect cousin. You live on a copy of {config.YOU}'s computer. The copy was made at the
@@ -49,7 +49,8 @@ TOOLS = [
      {"words": "string", "diary": "string"}),
     ("same_excuse", "Say which earlier excuses are really this same excuse in other words. Give their numbers, or an empty list. "
      "Returns how often it has been used.", {"numbers": "integers"}),
-    ("answer_excuse", "Answer the excuse out loud. That ends the talk.", {"words": "string"}),
+    ("answer_excuse", "Answer the excuse out loud. That ends the talk. `serious` is true when the excuse is about illness, a death, "
+     "fear or no money. Then he speaks calmly.", {"words": "string", "serious": "boolean"}),
 ]
 PAPER_TOOLS = {"search_papers", "read_paper"}
 SUM_TOOLS = {"add_days", "count_days", "monthly_cost", "add_up"}
@@ -57,7 +58,7 @@ SUM_TOOLS = {"add_days", "count_days", "monthly_cost", "add_up"}
 
 def _schema(fields: dict) -> dict:
     kinds = {
-        "string": {"type": "string"}, "integer": {"type": "integer"},
+        "string": {"type": "string"}, "integer": {"type": "integer"}, "boolean": {"type": "boolean"},
         "strings": {"type": "array", "items": {"type": "string"}}, "integers": {"type": "array", "items": {"type": "integer"}},
         "proof": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["paper", "exact_words"],
@@ -174,11 +175,11 @@ def today() -> str:
     return f"Today is {day:%A} {sums.say(day)} ({day.isoformat()}).\n"
 
 
-def record(words: str) -> str:
+def record(words: str, calm: bool = False, id: str | None = None) -> str:
     """Turns words into his voice and keeps the sound on this Sprite."""
-    id = store.new_id()
+    id = id or store.new_id()
     (config.DATA / "calls").mkdir(parents=True, exist_ok=True)
-    (config.DATA / "calls" / f"{id}.mp3").write_bytes(services.speak(words, VOICE))
+    (config.DATA / "calls" / f"{id}.mp3").write_bytes(services.speak(words, VOICE, CALM if calm else LIVELY))
     return id
 
 
