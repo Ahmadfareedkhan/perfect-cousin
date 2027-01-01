@@ -22,7 +22,7 @@ QUOTE = {"paper": "gym-contract", "exact_words": "agreement with 7 days' written
 
 
 def test_no_brag_without_homework(desk):
-    assert "Save the homework first" in desk.call_home("I did it, cousin.")
+    assert "Save the homework first" in desk.call_home("I did it, cousin.", False)
     assert not desk.finished and store.rows("select * from calls") == []
 
 
@@ -42,7 +42,7 @@ def test_a_date_from_the_date_tool_is_fine(desk):
     desk.add_days("2026-12-26", 7)
     assert desk.save_homework("Letter", "letter", "My $39.00 membership ends on 2 January 2027.", [QUOTE]) == "Saved. Now call home."
     assert json.loads(desk.homework["proof"])[0]["line"] == 46
-    assert desk.call_home("Seven days, cousin. Not thirty.") == "He picked up." and desk.finished
+    assert desk.call_home("Seven days, cousin. Not thirty.", False) == "He picked up." and desk.finished
 
 
 def test_visitors_never_get_samis_papers(desk):
@@ -53,7 +53,7 @@ def test_visitors_never_get_samis_papers(desk):
 
 def finish(desk, title):
     desk.save_homework(title, "plan", "One small step.", [])
-    desk.call_home("Done already.")
+    desk.call_home("Done already.", False)
     store.change("jobs", desk.job["id"], state="done", ended_at=store.now())
 
 
@@ -168,3 +168,11 @@ def test_he_is_calm_about_serious_things(desk, memory):
         talk.same_excuse([])
         talk.answer_excuse("I am here, cousin.", serious)
         assert (config.DATA / "calls" / f"{talk.saved['id']}.mp3").read_bytes() == sound
+
+
+def test_he_has_a_voice_for_urdu_and_hindi(monkeypatch):
+    used = []
+    monkeypatch.setattr(services, "speak", lambda words, voice, lively: used.append(voice) or b"mp3")
+    for words in ("Done already, cousin.", "\u0627\u0633\u0646\u0648\u0632 \u06a9\u0627 \u0628\u0679\u0646", "Nani says \u0686\u0646\u062f\u0627, cousin. Post the letter.", "\u0928\u092e\u0938\u094d\u0924\u0947"):
+        brain.record(words)
+    assert used == ["flux-rohan-en", "flux-usman-ur", "flux-rohan-en", "flux-nikhil-hi"]

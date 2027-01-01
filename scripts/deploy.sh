@@ -14,6 +14,11 @@ rm "$pack"
   mkdir -p ~/app && cd ~/app && rm -rf cousin web papers && tar -xzf /tmp/app.tgz && uv sync --quiet --no-dev
   sprite-env service register http --port 8080 --protocol http --restart always --cwd /home/sprite/app -- /home/sprite/app/.venv/bin/python -m cousin > /dev/null
   sprite-env service register homework --port 8081 --protocol http --description "The cousin does homework here. Family only." > /dev/null
+  old=$(pgrep -o -f "python -m cousin$" || echo none)
   sprite-env service restart http > /dev/null
-  for i in $(seq 40); do curl -fs -o /dev/null http://localhost:8080/style.css && echo "$(hostname) is open" && exit 0; sleep .5; done
+  # A restart only joins a queue, and until then the old server still answers. So wait until it is gone.
+  for i in $(seq 60); do
+    [ ! -d "/proc/$old" ] && curl -fs -o /dev/null http://localhost:8080/style.css && echo "$(hostname) is open with the new code" && exit 0
+    sleep .5
+  done
   sprite-env service logs http | tail -20; exit 1'

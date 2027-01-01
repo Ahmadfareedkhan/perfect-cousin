@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from . import brain, config, excuses, services, store
 
 WEB = config.ROOT / "web"
-desk = ThreadPoolExecutor(max_workers=3, thread_name_prefix="homework")
+desk = ThreadPoolExecutor(max_workers=6, thread_name_prefix="homework")
 ID = re.compile(r"[\w-]{6,24}")
 
 

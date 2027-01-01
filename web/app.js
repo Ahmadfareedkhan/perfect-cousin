@@ -19,12 +19,14 @@ const post = (path, body) => api(path, { method: "POST", headers: { "content-typ
 // The two homes -------------------------------------------------------------------------------------------------------
 
 let family = { promises: [], evenings: [], you: "Sami", him: "Bilal" };
-const mine = []; // promises this visitor made on this page
+// Promises this visitor made. They stay in this browser for a day, as long as he keeps them on his side.
+const mine = (() => { try { return JSON.parse(localStorage.getItem("mine") ?? "[]").filter((p) => Date.now() - new Date(p.made_at) < 864e5); } catch { return []; } })();
+const keep = () => { try { localStorage.setItem("mine", JSON.stringify(mine)); } catch { /* a private window: then they last until you leave */ } };
 
 function row(p) {
   const his = p.his;
   const left = el("div", { className: "cell you" + (p.copied ? " copied" : "") },
-    el("p", { className: "promise", textContent: `\u201c${p.text}\u201d` }),
+    el("p", { className: "promise", dir: "auto", textContent: `\u201c${p.text}\u201d` }),
     el("p", { className: "small", textContent: p.copied ? "Copied from your cousin. It still counts. A little." : `Promised on ${day(p.made_at)}. Still not done.` }));
   left.append(...(p.excuses ?? []).slice(0, 3).map(bubble), excuseForm(p));
   const right = el("div", { className: "cell him" });
@@ -32,7 +34,7 @@ function row(p) {
     right.append(el("p", { className: "small", textContent: "He is on it." }));
   } else {
     right.append(
-      el("h3", { textContent: his.homework.title }),
+      el("h3", { dir: "auto", textContent: his.homework.title }),
       el("p", { className: "small", textContent: `Done in ${seconds(his.started_at, his.ended_at)} seconds.` }),
       el("div", { className: "keys" },
         his.call && el("button", { className: "go", textContent: "Hear him brag", onclick: () => ring(p, true) }),
@@ -90,6 +92,7 @@ function evening(e) {
 }
 
 function draw() {
+  keep();
   const all = [...mine].reverse().concat(family.promises);
   const [last, ...older] = family.evenings;
   $("#rows").replaceChildren(...[...mine].reverse().map(row), ...(last ? [evening(last)] : []), ...family.promises.map(row),
@@ -164,8 +167,23 @@ async function watch(job) {
 
 // The phone -----------------------------------------------------------------------------------------------------------
 
-let sound;
-const wakeSound = () => { sound ??= new (window.AudioContext || window.webkitAudioContext)(); sound.resume(); };
+let sound, awake = false;
+// A phone only lets a page make sound after a tap. So the first tap plays a moment of silence, and his answer may come later.
+// If the browser cannot make sound at all, everything else still works: his words are on the screen too.
+function wakeSound() {
+  try {
+    const Engine = window.AudioContext || window.webkitAudioContext;
+    if (!awake) { awake = true; audio.src = silence(); audio.play()?.catch(() => {}); if (Engine) sound = new Engine(); }
+    sound?.resume();
+  } catch { /* quiet, then */ }
+}
+function silence(n = 800) {
+  const wav = new DataView(new ArrayBuffer(44 + n)), word = (at, s) => [...s].forEach((c, i) => wav.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF"); wav.setUint32(4, 36 + n, true); word(8, "WAVEfmt "); wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 1, true);
+  wav.setUint32(24, 8000, true); wav.setUint32(28, 8000, true); wav.setUint16(32, 1, true); wav.setUint16(34, 8, true); word(36, "data"); wav.setUint32(40, n, true);
+  for (let i = 44; i < 44 + n; i++) wav.setUint8(i, 128);
+  return URL.createObjectURL(new Blob([wav], { type: "audio/wav" }));
+}
 function trill() {
   if (!sound) return;
   for (const at of [0, 0.45]) for (const hz of [440, 554]) {
@@ -213,7 +231,8 @@ async function answer({ words, id }, p, status = "on the phone") {
   audio.src = `/calls/${id}.mp3?voice=rohan`;
   audio.ontimeupdate = () => { if (audio.duration) $("#words").textContent = parts.slice(0, Math.ceil((audio.currentTime / audio.duration) * parts.length) + 1).join(" "); };
   audio.onended = audio.onerror = end;
-  audio.play().catch(end);
+  const playing = audio.play();
+  if (playing) playing.catch(end); // some browsers want another tap, so then he shows his words at once
 }
 $("#phone").addEventListener("close", () => { audio.pause(); $("#phone").classList.remove("ringing"); });
 
@@ -272,4 +291,6 @@ mic.onclick = async () => {
 // Go ------------------------------------------------------------------------------------------------------------------
 
 draw();
-api("/api/family").then((f) => { family = f; draw(); }).catch(() => oops("Your cousin is still waking up. Refresh in a few seconds."));
+for (let tries = 0; tries < 10; tries++) {
+  try { family = await api("/api/family"); oops(""); draw(); break; } catch { oops("Your cousin is still waking up. One moment\u2026"); await wait(2000); }
+}

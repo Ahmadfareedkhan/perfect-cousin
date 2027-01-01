@@ -16,7 +16,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas).
 
 1. Press **Hear him brag** next to "I will cancel the gym."
 2. Press **Copy his homework**. Every fact shows the line of the contract it came from.
-3. Make your own promise, typed or spoken. He works on it live, then your phone rings.
+3. Make your own promise, typed or spoken. He works on it live, then your phone rings. Type it in Urdu or Hindi and he answers in the same language.
 4. Press **Give him an excuse**. Then give him the same excuse again in other words.
 5. Open **his own home**. It is a second computer, and it has lived its own life since 26 December.
 
@@ -37,7 +37,7 @@ Built for [Fly.io Hack-mas 2026](https://fly.io/hackmas).
 | **Anthropic** | Claude Opus 5.6 is his brain. It picks the next tool: search, read, count days, write, call |
 | **Box** | The family's paper drawer. Contracts and receipts come from there, and his finished homework goes back in |
 | **Pinecone** | Finds the right clause in a contract, and remembers your excuses by what they mean. "Too cold" and "it was raining" are the same excuse |
-| **Deepgram** | His voice on the phone, and your promise when you say it out loud |
+| **Deepgram** | His voice on the phone, in English, Urdu or Hindi, and your promise when you say it out loud |
 
 ## No brag without homework
 
@@ -94,16 +94,16 @@ Both Sprites run the same code. Each one knows its role from the Sprite's own na
 
 - Copying the Sprite: 4.6 seconds.
 - The five promises on the page: 21 to 52 seconds each.
-- A visitor's promise: 20 to 40 seconds. An excuse: 7 to 15 seconds. Both from a handful of tries.
+- A visitor's promise: 20 to 45 seconds. An excuse: 7 to 15 seconds. Both from a handful of tries.
 - Both Sprites together, 26 to 31 December: about $0.13, from Fly.io's usage API at list price.
-- 39 tests. They need no internet and no AI.
+- 40 tests. They need no internet and no AI.
 
 ## Known limits
 
 - The family and the papers are made up. The homework, the voicemails and the diary are what he really wrote.
 - He does what a computer can do: letters, messages, plans and checklists. He will not go running for you.
 - A letter keeps the day he wrote it. The page tells you how late you are, and you have to check the dates.
-- Papers must be plain text, in English, with dollars.
+- Papers must be plain text, in English, with dollars. The page and the microphone are in English too.
 - A visitor can make 4 promises a day, and everyone together 50. After that you see the saved ones.
 - What visitors type is deleted after a day.
 
