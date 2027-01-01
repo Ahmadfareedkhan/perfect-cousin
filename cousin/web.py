@@ -156,6 +156,8 @@ def front_door(visitor: str | None = Cookie(None)):
 
 @public.get("/api/family")
 def the_family(visitor: str | None = Cookie(None)) -> dict:
+    if not config.is_cousin():
+        store.forget_visitors()  # he does his own side every evening
     his = shelf() if config.is_cousin() else call_cousin("GET", "/shelf").json()
     done = {d["promise_id"]: d for d in his["done"]}
     copied = {r["homework_id"] for r in store.rows("select homework_id from copied where visitor=?", visitor or "")}

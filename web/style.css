@@ -133,3 +133,6 @@ dialog::backdrop { background: rgb(27 15 46 / .78); }
 .excuse p { font-size: 17px; line-height: 1.35; } .excuse .again { margin-top: 6px; padding: 5px 10px; font-size: 15px; font-weight: 700; color: #fff; background: #a3123a; border-radius: 5px; }
 .link { margin-top: 6px; padding: 0; cursor: pointer; font-size: 15px; font-weight: 700; color: #3d2a73; background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; }
 .why { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; } .why[hidden] { display: none; } .why input { flex: 1 1 200px; min-width: 0; padding: 8px 12px; border: 4px solid var(--ink); border-radius: 8px; background: #fff; color: var(--ink); } .why .oops { flex-basis: 100%; margin: 0; font-size: 16px; }
+
+.writing { margin-top: 12px; color: var(--gold); font-weight: 700; animation: breathe 1s infinite alternate; } @keyframes breathe { to { opacity: .45; } }
+.late { display: inline-block; margin-top: 12px; padding: 4px 12px; font-size: 16px; font-weight: 700; color: #fff; background: #a3123a; border-radius: 5px; } .late:empty { display: none; }

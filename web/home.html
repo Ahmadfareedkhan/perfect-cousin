@@ -34,6 +34,7 @@
     <div id="live" class="live" hidden>
       <h3>At your cousin's place, right now</h3>
       <ol id="steps" aria-live="polite"></ol>
+      <p id="writing" class="writing" hidden></p>
     </div>
   </section>
 
@@ -71,6 +72,7 @@
 <dialog id="paper" class="paper" aria-labelledby="paper-title">
   <button class="close" aria-label="Close" id="paper-close">&times;</button>
   <h2 id="paper-title"></h2>
+  <p class="late" id="paper-late"></p>
   <pre id="paper-body"></pre>
   <div id="proof" class="proof"></div>
   <div class="keys"><button class="go" id="paper-copy">Copy the text</button><a class="go quiet" id="paper-save" download>Save as a file</a></div>

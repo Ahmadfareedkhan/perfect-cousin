@@ -100,7 +100,10 @@ def test_evening_voicemail_may_only_use_real_numbers(desk, monkeypatch):
     assert night.leave_voicemail("They take $39 tomorrow, cousin.", "He will laugh.") == "Saved. Good night."
     saved = web.evenings()
     assert [e["day"] for e in saved] == ["2026-12-31"] and "came from nowhere" in saved[0]["steps"][0]["text"]
+    with store.db() as con:
+        con.execute("insert into promises values ('old-visitor', 'visitor abc', 'something private', '2020-01-01T00:00:00+00:00')")
     assert evening.tonight() == "Tonight is already done."  # a second alarm on the same evening does nothing
+    assert not store.one("select 1 from promises where id='old-visitor'")  # but old visitors are forgotten every evening
 
 
 def test_the_evening_can_only_end_with_a_voicemail():

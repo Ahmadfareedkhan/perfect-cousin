@@ -59,6 +59,7 @@ under 45 words. The diary line is one honest sentence for yourself, and it may b
 
 
 def tonight() -> str:
+    web.forget()  # what visitors left more than a day ago
     evening = Evening()
     if any(b["day"] == evening.day for b in evening.before):
         return "Tonight is already done."

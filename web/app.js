@@ -140,6 +140,13 @@ $("#ask").addEventListener("submit", async (event) => {
 });
 
 async function follow(job) {
+  const began = Date.now(), writing = $("#writing");
+  const clock = setInterval(() => { writing.textContent = `${family.him} is writing\u2026 ${Math.round((Date.now() - began) / 1000)} s`; }, 500);
+  writing.hidden = false;
+  try { return await watch(job); } finally { clearInterval(clock); writing.hidden = true; }
+}
+
+async function watch(job) {
   let shown = 0;
   for (let i = 0; i < 180; i++) {
     const now = await api(`/api/jobs/${job}`);
@@ -218,6 +225,8 @@ async function copy(p) {
   p.copied = true;
   draw();
   $("#paper-title").textContent = paper.title;
+  const late = Math.floor((Date.now() - new Date(paper.made_at)) / 864e5);
+  $("#paper-late").textContent = late ? `He wrote this on ${day(paper.made_at)}. That was ${late} day${late > 1 ? "s" : ""} ago. Check the dates before you send it.` : "";
   $("#paper-body").textContent = paper.body;
   $("#proof").replaceChildren(...(paper.proof.length ? [el("h3", { textContent: "Where the facts come from" })] : []),
     ...paper.proof.map((q) => el("p", {}, el("b", { textContent: `${q.paper.replaceAll("-", " ")}, line ${q.line}` }), ` \u201c${q.exact_words}\u201d`)));
