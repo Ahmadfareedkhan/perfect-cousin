@@ -2,7 +2,7 @@
 
 **A copy of your computer that does everything you promised yourself. Copy his homework.**
 
-**[Try it](https://perfect-home-bgrt2.sprites.app)** (no sign-in) · **[Visit his own home](https://perfect-cousin-bgrt2.sprites.app)** · **[Watch the video](docs/perfect-cousin.mp4)**
+**[Try it](https://perfect-home-bgrt2.sprites.app)** (no sign-in) · **[Visit his own home](https://perfect-cousin-bgrt2.sprites.app)** · **[Watch the video](https://perfect-home-bgrt2.sprites.app/video)** (97 seconds)
 
 ![Two homes side by side. Yours is grey and has a missed call. His is bright and has framed homework on the wall.](docs/two-homes.jpg)
 

@@ -232,4 +232,11 @@ def call_audio(id: str):
     return _audio(id)
 
 
+@public.get("/video")
+def video() -> FileResponse:
+    """The film about him. GitHub does not play videos, so his home does."""
+    path = config.ROOT / "docs" / "perfect-cousin.mp4"
+    return FileResponse(path, media_type="video/mp4", headers={"Cache-Control": "public, max-age=3600"}) if path.exists() else _missing()
+
+
 public.mount("/", StaticFiles(directory=WEB), name="web")
